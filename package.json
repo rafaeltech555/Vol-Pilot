@@ -1,0 +1,20 @@
+{
+  "name": "vol-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vol-Pilot：跨網站每站記憶音量控制＋廣告自動靜音 Chrome extension",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.7.1",
+    "@types/chrome": "^0.2.2",
+    "happy-dom": "^20.10.6",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.4",
+    "vitest": "^4.1.10"
+  }
+}

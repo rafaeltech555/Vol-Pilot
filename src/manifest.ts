@@ -1,0 +1,18 @@
+import { defineManifest } from '@crxjs/vite-plugin'
+
+export default defineManifest({
+  manifest_version: 3,
+  name: 'Vol-Pilot',
+  version: '0.1.0',
+  description: '跨網站每站記憶音量控制＋廣告自動靜音',
+  permissions: ['storage'],
+  background: { service_worker: 'src/background/background.ts', type: 'module' },
+  content_scripts: [
+    {
+      matches: ['<all_urls>'],
+      js: ['src/content/content.ts'],
+      run_at: 'document_idle',
+    },
+  ],
+  action: { default_popup: 'src/popup/popup.html' },
+})
