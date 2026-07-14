@@ -1,0 +1,18 @@
+<!--
+  動畫瘋（ani.gamer.com.tw）廣告播放中的 player DOM 快照（重建，非瀏覽器直存）。
+  依據：docs/research/gamer-ani-ad-dom.md §1.1（player 根元素 #ani_video）、
+  §2.1–2.3（三個廣告 class 與 video 型廣告的 vast-blocker / adSkipButton 子元素）。
+  見 tests/fixtures/README.md。
+-->
+<div id="video-container">
+  <video-js
+    id="ani_video"
+    class="video-js vjs-default-skin vjs-anigamer-m3u8-ad-playing vjs-anigamer-ad-playing vjs-ad-playing"
+  >
+    <video></video>
+    <a class="vast-blocker" href="https://ani.gamer.com.tw/animePay.php" target="_blank"></a>
+    <div class="vast-skip-button" id="adSkipButton" style="display: block">
+      <p class="vast-skip-button-text">廣告 12 秒，如何消除廣告？</p>
+    </div>
+  </video-js>
+</div>

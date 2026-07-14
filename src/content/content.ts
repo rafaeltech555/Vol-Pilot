@@ -10,6 +10,10 @@ import { show as showHud } from './hud'
 import { getSitePercent, setSitePercent } from '../lib/storage'
 import { clampPercent, siteKey } from '../core/settings'
 import type { BackgroundMsg, ContentMsg } from '../core/messages'
+import { adapterFor } from '../sites/adapter'
+import { gamerAniAdapter } from '../sites/gamer-ani'
+
+const SITE_ADAPTERS = [gamerAniAdapter]
 
 const hostname = location.hostname
 const engine = new VolumeEngine()
@@ -21,6 +25,17 @@ function broadcastState(): void {
   })
 }
 
+function onAdChange(adPlaying: boolean): void {
+  engine.setAdMuted(adPlaying)
+  broadcastState()
+  if (adPlaying) {
+    showHud('廣告靜音中')
+  } else {
+    const state = engine.getState(hostname)
+    showHud(`${state.percent}%`)
+  }
+}
+
 async function init(): Promise<void> {
   const percent = await getSitePercent(hostname)
   engine.setPercent(percent)
@@ -29,6 +44,11 @@ async function init(): Promise<void> {
     engine.adopt(el)
     broadcastState()
   })
+
+  const adapter = adapterFor(hostname, SITE_ADAPTERS)
+  if (adapter) {
+    adapter.watchAds(onAdChange)
+  }
 }
 
 void init()
