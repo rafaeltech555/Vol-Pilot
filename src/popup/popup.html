@@ -3,9 +3,70 @@
   <head>
     <meta charset="UTF-8" />
     <title>Vol-Pilot</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        width: 260px;
+        margin: 0;
+        padding: 12px;
+        font-family: system-ui, sans-serif;
+        background: #1e1e1e;
+        color: #f0f0f0;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      #hostname {
+        font-size: 12px;
+        color: #aaaaaa;
+        margin-bottom: 10px;
+        word-break: break-all;
+      }
+      #percent {
+        font-size: 22px;
+        font-weight: 700;
+        text-align: center;
+        margin: 4px 0 10px;
+      }
+      #slider {
+        width: 100%;
+      }
+      #fallback-warning {
+        display: none;
+        margin-top: 10px;
+        padding: 6px 8px;
+        background: #4a3a12;
+        color: #ffd479;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      #empty-state {
+        font-size: 13px;
+        color: #cccccc;
+        text-align: center;
+        padding: 20px 4px;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
   </head>
   <body>
     <h1>Vol-Pilot</h1>
+    <div id="content">
+      <div id="hostname"></div>
+      <div id="percent"></div>
+      <input id="slider" type="range" min="0" max="400" step="5" list="tick-marks" />
+      <datalist id="tick-marks">
+        <option value="100"></option>
+      </datalist>
+      <div id="fallback-warning">相容模式：上限 100%</div>
+    </div>
+    <div id="empty-state" class="hidden">此分頁沒有偵測到影音</div>
     <script type="module" src="./popup.ts"></script>
   </body>
 </html>
