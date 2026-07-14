@@ -1,1 +1,74 @@
-console.log('[Vol-Pilot] v0.1.0')
+/**
+ * Vol-Pilot content script：音量權威。啟動讀取每站記憶音量並套用；
+ * 監聽 popup/background 送來的 ContentMsg，套用後寫回 storage 並廣播 state；
+ * 監聽 chrome.storage.onChanged 同步其他分頁對同一站的音量變動。
+ */
+
+import { VolumeEngine } from './engine'
+import { trackMedia } from './media-tracker'
+import { getSitePercent, setSitePercent } from '../lib/storage'
+import { clampPercent, siteKey } from '../core/settings'
+import type { BackgroundMsg, ContentMsg } from '../core/messages'
+
+const hostname = location.hostname
+const engine = new VolumeEngine()
+
+function broadcastState(): void {
+  const msg: BackgroundMsg = { kind: 'state', state: engine.getState(hostname) }
+  void chrome.runtime.sendMessage(msg).catch(() => {
+    // background 可能尚未就緒或無 listener，忽略
+  })
+}
+
+async function init(): Promise<void> {
+  const percent = await getSitePercent(hostname)
+  engine.setPercent(percent)
+
+  trackMedia(document, (el) => {
+    engine.adopt(el)
+    broadcastState()
+  })
+}
+
+void init()
+
+chrome.runtime.onMessage.addListener((message: ContentMsg, _sender, sendResponse) => {
+  switch (message.kind) {
+    case 'get-state': {
+      sendResponse(engine.getState(hostname))
+      return false
+    }
+    case 'set-volume': {
+      const percent = clampPercent(message.percent)
+      engine.setPercent(percent)
+      void setSitePercent(hostname, percent)
+      broadcastState()
+      return false
+    }
+    case 'adjust-volume': {
+      const current = engine.getState(hostname).percent
+      const percent = clampPercent(current + message.deltaPercent)
+      engine.setPercent(percent)
+      void setSitePercent(hostname, percent)
+      broadcastState()
+      return false
+    }
+    case 'toggle-mute': {
+      const muted = !engine.getState(hostname).muted
+      engine.setMuted(muted)
+      broadcastState()
+      return false
+    }
+    default:
+      return false
+  }
+})
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'sync') return
+  const change = changes[siteKey(hostname)]
+  if (!change) return
+  if (typeof change.newValue !== 'number') return
+  engine.setPercent(change.newValue)
+  broadcastState()
+})
