@@ -6,6 +6,7 @@
 
 import { VolumeEngine } from './engine'
 import { trackMedia } from './media-tracker'
+import { show as showHud } from './hud'
 import { getSitePercent, setSitePercent } from '../lib/storage'
 import { clampPercent, siteKey } from '../core/settings'
 import type { BackgroundMsg, ContentMsg } from '../core/messages'
@@ -43,6 +44,7 @@ chrome.runtime.onMessage.addListener((message: ContentMsg, _sender, sendResponse
       engine.setPercent(percent)
       void setSitePercent(hostname, percent)
       broadcastState()
+      showHud(`${percent}%`)
       return false
     }
     case 'adjust-volume': {
@@ -51,12 +53,15 @@ chrome.runtime.onMessage.addListener((message: ContentMsg, _sender, sendResponse
       engine.setPercent(percent)
       void setSitePercent(hostname, percent)
       broadcastState()
+      showHud(`${percent}%`)
       return false
     }
     case 'toggle-mute': {
       const muted = !engine.getState(hostname).muted
       engine.setMuted(muted)
       broadcastState()
+      const state = engine.getState(hostname)
+      showHud(muted ? '已靜音' : `${state.percent}%`)
       return false
     }
     default:

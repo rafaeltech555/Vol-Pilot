@@ -15,4 +15,18 @@ export default defineManifest({
     },
   ],
   action: { default_popup: 'src/popup/popup.html' },
+  commands: {
+    'volume-up': {
+      suggested_key: { default: 'Alt+Shift+Up' },
+      description: '音量 +10%',
+    },
+    'volume-down': {
+      suggested_key: { default: 'Alt+Shift+Down' },
+      description: '音量 -10%',
+    },
+    'mute-toggle': {
+      suggested_key: { default: 'Alt+Shift+M' },
+      description: '切換靜音',
+    },
+  },
 })
