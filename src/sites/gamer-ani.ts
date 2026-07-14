@@ -11,6 +11,10 @@
  *   attributes（class）即可，不需監看子樹或輪詢（§4）。
  * - #ani_video 是 JS 動態建立，原始 HTML 沒有這個 id，可能在 watchAds() 呼叫當下還不存在，
  *   需要用另一個 MutationObserver 等它出現（§1.1）。
+ *
+ * 已知取捨：若 #ani_video 永不出現（例如站方改版換 id），appearObserver 會持續監看整個
+ * 文件樹直到 unwatch 或頁面卸載——屬已知且可接受的成本（childList observer 開銷低，
+ * 且 adapter 只在動畫瘋 hostname 上啟動；unwatch/頁面卸載會清掉 observer）。
  */
 
 import type { SiteAdapter } from './adapter'

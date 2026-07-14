@@ -7,6 +7,7 @@
 import { VolumeEngine } from './engine'
 import { trackMedia } from './media-tracker'
 import { show as showHud } from './hud'
+import { createAdChangeHandler } from './ad-integration'
 import { getSitePercent, setSitePercent } from '../lib/storage'
 import { clampPercent, siteKey } from '../core/settings'
 import type { BackgroundMsg, ContentMsg } from '../core/messages'
@@ -25,16 +26,13 @@ function broadcastState(): void {
   })
 }
 
-function onAdChange(adPlaying: boolean): void {
-  engine.setAdMuted(adPlaying)
-  broadcastState()
-  if (adPlaying) {
-    showHud('廣告靜音中')
-  } else {
-    const state = engine.getState(hostname)
-    showHud(`${state.percent}%`)
-  }
-}
+// HUD 顯示規則（含「初始 false 不跳 HUD」）見 ad-integration.ts。
+const onAdChange = createAdChangeHandler({
+  setAdMuted: (adMuted) => engine.setAdMuted(adMuted),
+  broadcastState,
+  showHud,
+  getPercent: () => engine.getState(hostname).percent,
+})
 
 async function init(): Promise<void> {
   const percent = await getSitePercent(hostname)

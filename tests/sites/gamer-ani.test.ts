@@ -124,6 +124,25 @@ describe('gamerAniAdapter', () => {
     expect(onChange).toHaveBeenCalledWith(true)
   })
 
+  it('stops the appear-observer when unwatch is called before #ani_video ever appears', async () => {
+    document.body.innerHTML = '<div id="video-container"></div>'
+    const onChange = vi.fn()
+
+    unwatch = gamerAniAdapter.watchAds(onChange)
+    unwatch()
+    unwatch = undefined
+
+    // player 之後才出現：appearObserver 已被 unwatch 清掉，不得開始監看、不得回呼。
+    const doc = new DOMParser().parseFromString(AD_HTML, 'text/html')
+    const ani = doc.getElementById('ani_video')!
+    document.body.appendChild(document.importNode(ani, true))
+
+    await flushMicrotasks()
+    vi.advanceTimersByTime(DEBOUNCE_MS)
+
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('stops observing after unwatch is called', async () => {
     document.body.innerHTML = AD_HTML
     const onChange = vi.fn()
