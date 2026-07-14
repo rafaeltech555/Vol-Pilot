@@ -1,6 +1,6 @@
 {
   "name": "vol-pilot",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Vol-Pilot：跨網站每站記憶音量控制＋廣告自動靜音 Chrome extension",
