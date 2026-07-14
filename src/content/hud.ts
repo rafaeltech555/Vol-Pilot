@@ -36,7 +36,9 @@ function applyStyle(el: HTMLDivElement): void {
 }
 
 function remount(): void {
-  if (!hudEl) return
+  // isConnected 防護：HUD 已被移出 DOM（淡出移除、或頁面腳本清掉）時，
+  // fullscreenchange 不得把失效節點重新掛回。
+  if (!hudEl || !hudEl.isConnected) return
   const target = mountPoint()
   if (hudEl.parentElement !== target) {
     target.appendChild(hudEl)
