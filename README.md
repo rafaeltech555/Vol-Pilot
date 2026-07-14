@@ -60,7 +60,7 @@ build 產物在 `dist/`。以「載入未封裝擴充套件」方式安裝：
 ## 已知限制
 
 - **CORS 相容模式**：跨域且未帶 CORS header 的媒體，若強接 GainNode 會輸出靜音。Vol-Pilot 偵測到這類元素會 fallback 為原生 `video.volume`，此時音量上限只有 100%，且 popup 會標示相容模式。
-- **Google IMA 型廣告不受控**：部分廣告走 Google IMA SDK / VAST（doubleclick.net），另開獨立廣告容器、不共用主 `<video>`，其音量不在本擴充的接管範圍內（見 `docs/research/gamer-ani-ad-dom.md` §2.4）。
+- **Google IMA／rewarded 型廣告已由分頁級靜音涵蓋**：部分廣告走 Google IMA SDK / VAST 或 GPT rewarded out-of-page slot（doubleclick.net），另開獨立廣告容器（含獨立 iframe 內的 `<video>`）、不共用主 `<video>`，GainNode 歸零管不到其音量。此類廣告改由分頁級靜音（`chrome.tabs.update({ muted })`）處理：廣告偵測觸發時整個分頁靜音，恢復時只解除本擴充套件造成的靜音（不影響使用者手動靜音）（見 `docs/research/gamer-ani-ad-dom.md` §2.4、§7.2–§7.3）。
 - **DRM 平台未驗證**：Netflix、Disney+ 等 EME/DRM 保護的媒體尚未實測，行為未知。
 
 ## 開發

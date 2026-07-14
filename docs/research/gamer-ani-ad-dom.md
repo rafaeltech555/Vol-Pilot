@@ -410,3 +410,154 @@ function isAdPlaying(root) {
 - ani-gamer-toolbox 的 adskip.js 本身無 selector 邏輯（只是導流連結）。
 - 是否存在其他更新（2024–2026）且維護中、內含完整 selector 實作的 userscript：搜尋範圍內未查到（AutoSkip-for-BahaAni 雖是 2020 年最後更新，但其 selector 與現行一手 JS 完全吻合，故仍採用作為交叉驗證）。
 - IMA 型廣告若要做「靜音」的具體 hook 方式（`AdsManager.setVolume()` 覆蓋時機、是否可從 content script 存取到該 instance）：未深入研究，超出本次任務範圍。
+
+---
+
+## §7 rewarded 廣告補充研究（2026-07-14 追加）
+
+方法：官方文件 fetch（developers.google.com/publisher-tag、support.google.com/admanager、developer.chrome.com/docs/extensions）+ 重新 fetch 動畫瘋現行 `anime_player.js`（`https://i2.bahamut.com.tw/build/js/anime_player.js?v=1783578030`，2026-07-14 二次 fetch，size 794182 bytes，與 §0 來源#2 為同一版本）+ 直接 curl 抓取 `securepubads.g.doubleclick.net/tag/js/gpt.js`（116356 bytes，200 OK）驗證其內容。全部證據附來源 URL；查不到者標「未查到」。
+
+### 7.1 問題1：GPT rewarded web ads 官方文件
+
+**`#goog_rewarded` URL fragment 的加上/移除時機：官方文件中未查到。**
+- 搜尋範圍涵蓋：`developers.google.com/publisher-tag/samples/display-rewarded-ad`（200 OK，可讀）、`developers.google.com/publisher-tag/guides/get-started`（200 OK）、`developers.google.com/publisher-tag/guides/rewarded-ads`（404 Not Found，此頁不存在）、`support.google.com/admanager/answer/9116812`（Traffic rewarded ads for web，200 OK）、`support.google.com/admanager/answer/6023110`（SafeFrame，200 OK）——皆**未提及**任何 URL fragment / hash / `history.pushState` 相關行為。
+- 直接 curl 抓取 GPT loader 本體 `https://securepubads.g.doubleclick.net/tag/js/gpt.js`（2026-07-14，116356 bytes，200 OK）並 grep `"rewarded"` 字串：**0 個匹配**。說明 rewarded 廣告的實際邏輯（含可能的 URL fragment 操作）是由 gpt.js 動態載入的其他 module 執行，非本檔靜態可查；受任務效率上限限制，未再深入追蹤該動態 module。
+- Web 搜尋（多組關鍵字：`"goog_rewarded" hash`、`goog_rewarded url fragment`、`back button hijacking goog_rewarded` 等）皆未命中任何提及此 fragment 的官方或社群文件。
+- **結論：`#goog_rewarded` fragment 行為屬未公開的 GPT 內部實作細節，Google 官方文件未記載其加上/移除時機。** 使用者截圖觀察到的現象（廣告顯示時 URL 出現 `#goog_rewarded`）是實測經驗證據，但沒有官方文件可佐證其精確語意（例如是否在 `rewardedSlotClosed`／`rewardedSlotGranted` 時移除）。**Vol-Pilot 若要用此 fragment 做偵測，建議視為「觀察到的經驗訊號」而非「文件保證的 API 行為」，需搭配 §7.2 的 DOM/class 訊號做雙重驗證，不可單獨依賴。**
+
+**DOM 結構（container / iframe）：部分官方確認，部分僅社群佐證。**
+- 官方確認（`developers.google.com/publisher-tag/samples/display-rewarded-ad`）：「Unlike other ad types, it's not necessary to define a `<div>` for rewarded ads. Rewarded ads automatically create and insert their own container into the page when an ad fills.」→ 不需預先定義 `<div>`，GPT 於廣告填入時自動建立並插入容器。
+- 官方確認（`support.google.com/admanager/answer/9116812`，Traffic rewarded ads for web）：「GPT creates an `ins` element at the bottom of the `body` element」，該元素初始 `display:none`（此為 GPT out-of-page slot 的一般行為，非 rewarded 專屬敘述，但 rewarded 屬於 out-of-page 格式，見 7.2 一手程式碼證實）。
+- iframe id 命名模式 `google_ads_iframe_*`：**官方文件未查到**明確記載此命名規則；僅由第三方技術指南佐證（例：`https://www.thyngster.com/guide-to-tracking-google-ad-manager-impressions-and-clicks/` 描述格式為 `google_ads_iframe_<adUnitPath>_<n>`）。此為社群觀察，非 Google 官方保證的穩定 API 命名。
+- iframe 來源網域：**未查到**官方文件明確列出 rewarded 廣告 iframe 的具體網域。可查證的相關事實：GPT loader 本身由 `securepubads.g.doubleclick.net` 提供（本次直接 curl 確認 200 OK）；SafeFrame 官方文件（`support.google.com/admanager/answer/6023110`）僅描述 SafeFrame 通訊機制，未列出具體網域；社群來源指向 SafeFrame 內容常見網域為 `tpc.googlesyndication.com`，廣告請求走 `pubads.g.doubleclick.net`（此與既有 §2.4 IMA 廣告請求網域 `pubads.g.doubleclick.net/gampad/ads` 一致，屬同一 Google 廣告基礎設施），但這兩者皆**非本次直接一手驗證**，列為社群佐證層級。
+
+**Event 名稱：官方文件 + 一手程式碼雙重確認。**
+- `developers.google.com/publisher-tag/reference` 頁面列出的 rewarded 事件類別：`RewardedSlotReadyEvent`、`RewardedSlotGrantedEvent`、`RewardedSlotClosedEvent`、`RewardedSlotVideoCompletedEvent`（該頁另有 `RewardedSlotVideoCompletedEvent`，動畫瘋現行程式碼未使用到此事件）。
+- **一手程式碼強力佐證**（見 7.2）：動畫瘋 `anime_player.js` 的 `rewardedAd` plugin 實際呼叫 `pubads().addEventListener("rewardedSlotReady", ...)`、`addEventListener("rewardedSlotGranted", ...)`、`addEventListener("rewardedSlotClosed", ...)` 三個事件名稱字串，與官方 reference 頁面列出的類別名稱（去除 `Event` 後綴、轉 camelCase）完全吻合，交叉驗證通過。
+
+### 7.2 問題2：anime_player.js 現行 rewarded 分支 `#v()` 一手程式碼
+
+來源：`https://i2.bahamut.com.tw/build/js/anime_player.js?v=1783578030`，2026-07-14 重新 fetch，794182 bytes（與 §0 版本相同，版號未變）。
+
+**`#v()` 呼叫鏈（adHandler 層，`e0` class）：**
+
+```js
+#v(){
+  this.#a || (
+    this.#a = this.player.rewardedAd(),
+    this.#m(this.#a, "rewarded")
+  ),
+  this.#a.play()
+}
+```
+
+呼叫 `this.player.rewardedAd()` —— 這是 video.js plugin，實際定義為 `J_` class，`B.registerPlugin("rewardedAd", J_)`。
+
+**`rewardedAd` plugin（`J_` class）實際內容 —— 確認直接呼叫 googletag rewarded：**
+
+```js
+var Q_ = { video: "/1017768/AD_rwdweb_ani_videorewarded" },
+J_ = class extends Rn {
+  #e; #t; #i;
+  constructor(e, t) {
+    super(e, t),
+    this.#e = window.googletag || { cmd: [] },
+    this.#i = !1,
+    this.#s()
+  }
+  play() {
+    super.play(),
+    this.#e.pubads || this.destroy(!0),
+    this.#t || (
+      this.#t = this.#e.defineOutOfPageSlot(
+        Q_.video,
+        this.#e.enums.OutOfPageFormat.REWARDED
+      ).addService(this.#e.pubads()),
+      this.#e.enableServices()
+    ),
+    this.#i = !1,
+    this.#e.display(this.#t),
+    this.startAdTimeout()
+  }
+  #s() {
+    this.#e.pubads && (
+      this.#e.pubads().addEventListener("rewardedSlotReady", e => {
+        e.slot === this.#t && (
+          this.clearAdTimeout(),
+          document.querySelector("body").classList.add("rewardedFix"),
+          e.makeRewardedVisible(),
+          this.trigger(this.AD_EVENTS.START)
+        )
+      }),
+      this.#e.pubads().addEventListener("rewardedSlotGranted", e => {
+        e.slot === this.#t && (this.#i = !0)
+      }),
+      this.#e.pubads().addEventListener("rewardedSlotClosed", e => {
+        this.trigger(this.#i ? this.AD_EVENTS.END : this.AD_EVENTS.CANCEL),
+        this.destroy()
+      })
+    )
+  }
+  getAdTimeoutTime() { return 3e3 }
+  destroy(e = !1) {
+    super.destroy(e),
+    this.#t && (this.#e.destroySlots([this.#t]), this.#t = null, this.#i = !1),
+    document.querySelector("body").classList.remove("rewardedFix")
+  }
+};
+B.registerPlugin("rewardedAd", J_);
+```
+
+**要點（回答問題2的三個子問）：**
+
+1. **是否呼叫 googletag rewarded？是，明確直接呼叫。** `defineOutOfPageSlot("/1017768/AD_rwdweb_ani_videorewarded", googletag.enums.OutOfPageFormat.REWARDED)` —— 標準 GPT rewarded out-of-page slot API，ad unit path 為 `/1017768/AD_rwdweb_ani_videorewarded`（與既有 §2.5 native 型廣告的 `/1017768/AD_desktopweb_preroll_button_left`、§2.4 ima 型的 `/1017768/ANI_PREROLL` 屬同一 network code `1017768`）。
+
+2. **播 rewarded 時 `#ani_video` 會不會也加上 `vjs-anigamer-m3u8-ad-playing`？會，且是「整個廣告輪替 break」層級的訊號，非特定於某一 type。** 依據 §1.3／§2.1 既有摘錄：頂層 state machine（`s0` class）的 `#T()` 在**呼叫 `adHandler().play()` 之前**就先 `setState({playingAd:!0, playingVideo:!1})`，此時尚未決定會輪到哪一種廣告 type（`video`/`ima`/`rewarded`/`native`/`PAD`），故不論最終選中 rewarded 與否，`vjs-anigamer-m3u8-ad-playing` 一律在整個廣告 break 開始時就加到 `player`（即 `#ani_video`）上，直到全部廣告輪替播畢才移除。**同理 adHandler 層的 `vjs-anigamer-ad-playing`（`#b()`）也會被觸發**：因為 `J_`（`rewardedAd`）與其他型態一樣繼承共同基底類別 `Rn`（本次一手程式碼確認其真名為 `W_`，`AD_EVENTS=Object.freeze({START:"start",END:"end",ERROR:"error",CANCEL:"cancel"})`），且 `e0.#m(e,t)` 對任何 ad 型態 plugin 一視同仁掛上 `AD_EVENTS.START → this.#b()`（加 class + 打點 `/ajax/videoCastcishu.php`）；`rewardedAd` 在 `rewardedSlotReady` handler 內明確 `this.trigger(this.AD_EVENTS.START)`，故會觸發 `#b()`。**但 rewarded 不會加上 `vjs-ad-playing`**（那是 `K_`「video」型專屬，§2.3），也不會插入 `.vast-blocker`／`#adSkipButton` 之類的 video 型 DOM 元素——rewarded 走 googletag out-of-page slot，容器由 GPT 自動建立（見 7.1），不是 anime_player.js 自行插入的 DOM。
+
+3. **rewarded 結束（`rewardedSlotClosed`／`rewardedSlotGranted`）後怎麼回到正片：**
+   - `rewardedSlotGranted` 觸發時：僅設定內部旗標 `this.#i = !0`（記錄「已 granted / 已看完拿到獎勵」），**不會**立即結束或關閉廣告——rewarded 廣告的關閉時機是使用者自行關閉（或影片播完）觸發的 `rewardedSlotClosed`。
+   - `rewardedSlotClosed` 觸發時：`this.trigger(this.#i ? this.AD_EVENTS.END : this.AD_EVENTS.CANCEL)`——依 granted 旗標決定觸發 `END`（已授予獎勵、正常看完關閉）或 `CANCEL`（中途關閉、未授予獎勵），接著呼叫 `this.destroy()`：執行 `googletag.destroySlots([slot])`、清空 slot 參照、移除 `<body>` 的 `rewardedFix` class。
+   - 回到 `e0`（adHandler）層的 `#m()` hook：`AD_EVENTS.END` handler 記錄該 type 的播放時長（`performance.now()` 差值）；`AD_EVENTS.CANCEL` handler 則記錄 `{start:0, end:0}`（**中途取消/未授予的 rewarded 廣告，時長計為 0 秒，不計入累積廣告秒數門檻**）。兩種情況都會把 `"rewarded"` push 進 `#l`（已播型態清單），然後呼叫 `#h()`（輪替決策）。
+   - `#h()`：若累積已播秒數 `this.#_() >= gr`（`gr=30`），呼叫 `#f()`——移除 `vjs-anigamer-ad-playing`、打點 `...&ad=end`、呼叫 `this.#e()`（完成回呼，回溯到 §1.3 既有摘錄的 `u()` 流程：`setState({playingAd:!1, playingVideo:!0})`，移除 `vjs-anigamer-m3u8-ad-playing`，觸發 `videoLoaded`，換回正片 src）。若累積秒數未達門檻，則從 `mr` 輪替陣列中挑選下一個尚未播過的型態（且已播過 `ima`／`rewarded` 者不會重複選中同型態——見 `#h()` 中 `s`／`r` 旗標過濾邏輯），遞迴呼叫 `#d()` 播下一個廣告 type，直到累積秒數達標為止。
+
+**結論：rewarded 廣告的靜音策略無法沿用 §2.3（`video`/`PAD` 型的 `<video>.muted`），因為 rewarded 不使用主 `<video>` 元素播放，而是 GPT out-of-page slot（獨立 iframe/容器）。若要對 rewarded 靜音，需要偵測 `#ani_video` 的 `vjs-anigamer-ad-playing` / `vjs-anigamer-m3u8-ad-playing` class（two 一手已確認會觸發）或 `<body>.rewardedFix` class 作為訊號，再對整個 tab 做 `chrome.tabs.update({muted:true})`（見 7.3），而非嘗試對特定 `<video>`／iframe 元素靜音——這與既有 §5 建議的「per-video 靜音」策略不同，需要另立 rewarded 專屬分支（tab 級靜音）。**
+
+### 7.3 問題3：`chrome.tabs.update({muted:true})` 權限需求
+
+來源：`https://developer.chrome.com/docs/extensions/reference/api/tabs`，2026-07-14 直接 curl 抓取原始 HTML（332874 bytes，200 OK，非透過摘要工具二次轉述，逐字比對）。
+
+**`update()` 的 `muted` 參數：不需要任何權限。** 頁面 Permissions 段落原文（逐字引用）：
+
+> "Permissions. Most features don't require any permissions to use. For example: creating a new tab, reloading a tab, navigating to another URL, etc. There are three permissions developers should be aware of when working with the Tabs API. The "tabs" permission — This permission does not give access to the chrome.tabs namespace. Instead, it grants an extension the ability to call tabs.query() against four sensitive properties on tabs.Tab instances: url, pendingUrl, title, and favIconUrl."
+
+`"tabs"` 權限的作用範圍**明確限定於四個敏感屬性**（`url`、`pendingUrl`、`title`、`favIconUrl`），`muted`（`update()` 參數）與 `mutedInfo`（`Tab` 屬性）皆不在此四項之列。頁面官方範例程式（Mute the specified tab 段落）直接示範：
+
+```js
+async function toggleMuteState(tabId) {
+  const tab = await chrome.tabs.get(tabId);
+  const muted = !tab.mutedInfo.muted;
+  await chrome.tabs.update(tabId, { muted });
+  console.log(`Tab ${tab.id} is ${muted ? "muted" : "unmuted"}`);
+}
+```
+
+此範例程式碼**沒有** manifest.json 權限宣告的說明或警語，與同頁其他需要 `"tabs"` 權限的範例（會標註需要 `"tabs"`）形成對比。
+
+**`tab.mutedInfo` 讀取權限：不需要 `"tabs"` 權限。** 逐字比對頁面上標註「僅在有 `"tabs"` 權限或 host permissions 時才存在」的屬性，全文（原始 HTML 逐字掃描）只出現 4 處這段限定文字，對應且僅對應 `favIconUrl`、`pendingUrl`、`title`、`url` 四個屬性：
+
+> `favIconUrl`: "This property is only present if the extension has the "tabs" permission or has host permissions for the page."
+> `pendingUrl`: "This property is only present if the extension has the "tabs" permission or has host permissions for the page and there is a pending navigation."
+> `title`: "This property is only present if the extension has the "tabs" permission or has host permissions for the page."
+> `url`: "This property is only present if the extension has the "tabs" permission or has host permissions for the page."
+
+`mutedInfo` 的官方描述文字為（逐字引用，無任何權限限定語句）：
+
+> "mutedInfo — MutedInfo optional — Chrome 46+ — The tab's muted state and the reason for the last state change."
+
+**結論：Vol-Pilot 對動畫瘋（或任何網站）分頁執行 `chrome.tabs.update(tabId, {muted: true})` 與讀取 `tab.mutedInfo`，manifest 完全不需要宣告 `"tabs"` 權限，也不需要 host permissions。** 這與既有 `docs/superpowers/specs/2026-07-14-vol-pilot-design.md` 若已規劃的權限清單可交叉核對：若該 spec 目前有宣告 `"tabs"` 權限僅為了 mute 功能，屬非必要（除非另有需要 `url`/`title`/`favIconUrl` 的用途，例如 per-site adapter 判斷網域）。
+
+### 7.4 本次「未查到」清單（誠實列出，§7 範圍內）
+
+- `#goog_rewarded` URL fragment 加上/移除的精確時機與官方語意：官方文件全數未提及，`gpt.js` loader 本體 grep 不到 "rewarded" 字串（動態載入的子 module 未追蹤），純屬未公開實作細節。
+- rewarded 廣告 iframe 的確切 id 命名規則（`google_ads_iframe_*`）與確切來源網域（`tpc.googlesyndication.com` 等）：僅第三方技術部落格佐證，Google 官方文件未查到逐字記載。
+- `RewardedSlotVideoCompletedEvent` 的觸發時機與逐字描述：官方 reference 頁面僅列出類別名稱，未能取得逐字描述文字（頁面內容過大，工具擷取受限）；動畫瘋現行程式碼未使用此事件，故未進一步追查。

@@ -5,6 +5,7 @@
 
 import { badgeText } from '../core/badge-text'
 import type { BackgroundMsg, ContentMsg } from '../core/messages'
+import { decideTabMute } from '../core/tab-mute'
 
 void chrome.action.setBadgeBackgroundColor({ color: '#333333' })
 
@@ -13,7 +14,21 @@ chrome.runtime.onMessage.addListener((message: BackgroundMsg, sender) => {
   const tabId = sender.tab?.id
   if (tabId === undefined) return
   void chrome.action.setBadgeText({ tabId, text: badgeText(message.state) })
+  void syncTabMute(tabId, message.state.adMuted)
 })
+
+// 雙保險：GainNode 歸零管不到 rewarded/IMA 型廣告的獨立 iframe video，
+// 另對整個分頁做 tab 級靜音（見 docs/research/gamer-ani-ad-dom.md §7.2–7.3）。
+async function syncTabMute(tabId: number, adMuted: boolean): Promise<void> {
+  try {
+    const tab = await chrome.tabs.get(tabId)
+    const action = decideTabMute(adMuted, tab.mutedInfo, chrome.runtime.id)
+    if (action === 'none') return
+    await chrome.tabs.update(tabId, { muted: action === 'mute' })
+  } catch {
+    // 分頁可能已關閉，忽略。
+  }
+}
 
 function commandToMsg(command: string): ContentMsg | null {
   switch (command) {
