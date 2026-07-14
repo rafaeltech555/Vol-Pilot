@@ -10,7 +10,8 @@
 
 export interface AdChangeDeps {
   setAdMuted(adMuted: boolean): void
-  broadcastState(): void
+  /** adStateChanged 僅在廣告狀態初始建立或真正翻轉時為 true（見 messages.ts BackgroundMsg 註解）。 */
+  broadcastState(adStateChanged?: boolean): void
   showHud(text: string): void
   getPercent(): number
 }
@@ -20,10 +21,11 @@ export function createAdChangeHandler(deps: AdChangeDeps): (adPlaying: boolean) 
 
   return (adPlaying: boolean) => {
     const isInitial = lastAdState === null
+    const flipped = !isInitial && lastAdState !== adPlaying
     lastAdState = adPlaying
 
     deps.setAdMuted(adPlaying)
-    deps.broadcastState()
+    deps.broadcastState(isInitial || flipped ? true : undefined)
 
     if (adPlaying) {
       deps.showHud('廣告靜音中')

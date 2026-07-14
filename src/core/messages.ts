@@ -18,4 +18,7 @@ export type ContentMsg =
   | { kind: 'adjust-volume'; deltaPercent: number } // 快捷鍵 ±10
   | { kind: 'toggle-mute' }
 
-export type BackgroundMsg = { kind: 'state'; state: TabAudioState } // content → background（每次變化廣播）
+// content → background（每次變化廣播）。
+// adStateChanged：僅在廣告狀態「初始建立」或「真正翻轉」的那次廣播為 true（可選欄位，合約擴充不改既有欄位）；
+// background 只在此時同步 tab 級靜音，避免無關廣播（音量快捷鍵、跨分頁 storage 同步）覆蓋使用者手動解除的分頁靜音。
+export type BackgroundMsg = { kind: 'state'; state: TabAudioState; adStateChanged?: boolean }

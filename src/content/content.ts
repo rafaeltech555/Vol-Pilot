@@ -19,8 +19,8 @@ const SITE_ADAPTERS = [gamerAniAdapter]
 const hostname = location.hostname
 const engine = new VolumeEngine()
 
-function broadcastState(): void {
-  const msg: BackgroundMsg = { kind: 'state', state: engine.getState(hostname) }
+function broadcastState(adStateChanged?: boolean): void {
+  const msg: BackgroundMsg = { kind: 'state', state: engine.getState(hostname), adStateChanged }
   void chrome.runtime.sendMessage(msg).catch(() => {
     // background 可能尚未就緒或無 listener，忽略
   })

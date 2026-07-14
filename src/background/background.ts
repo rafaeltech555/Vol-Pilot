@@ -14,7 +14,9 @@ chrome.runtime.onMessage.addListener((message: BackgroundMsg, sender) => {
   const tabId = sender.tab?.id
   if (tabId === undefined) return
   void chrome.action.setBadgeText({ tabId, text: badgeText(message.state) })
-  void syncTabMute(tabId, message.state.adMuted)
+  // 只在廣告狀態初始建立/翻轉時同步 tab 級靜音——無關廣播（音量快捷鍵、跨分頁
+  // storage 同步）不得覆蓋使用者在廣告中手動解除的分頁靜音。
+  if (message.adStateChanged === true) void syncTabMute(tabId, message.state.adMuted)
 })
 
 // 雙保險：GainNode 歸零管不到 rewarded/IMA 型廣告的獨立 iframe video，

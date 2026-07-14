@@ -20,6 +20,7 @@ describe('createAdChangeHandler', () => {
     expect(deps.showHud).not.toHaveBeenCalled()
     expect(deps.setAdMuted).toHaveBeenCalledWith(false)
     expect(deps.broadcastState).toHaveBeenCalledTimes(1)
+    expect(deps.broadcastState).toHaveBeenCalledWith(true) // 初始建立也標記 adStateChanged
   })
 
   it('shows 廣告靜音中 when the initial state is already ad-playing', () => {
@@ -32,6 +33,7 @@ describe('createAdChangeHandler', () => {
     expect(deps.showHud).toHaveBeenCalledWith('廣告靜音中')
     expect(deps.setAdMuted).toHaveBeenCalledWith(true)
     expect(deps.broadcastState).toHaveBeenCalledTimes(1)
+    expect(deps.broadcastState).toHaveBeenCalledWith(true) // 初始建立也標記 adStateChanged
   })
 
   it('shows HUD once per real flip: false → true → false', () => {
@@ -53,6 +55,26 @@ describe('createAdChangeHandler', () => {
     expect(deps.setAdMuted).toHaveBeenNthCalledWith(2, true)
     expect(deps.setAdMuted).toHaveBeenNthCalledWith(3, false)
     expect(deps.broadcastState).toHaveBeenCalledTimes(3)
+  })
+
+  it('marks adStateChanged=true only on initial establishment and real flips', () => {
+    const deps = makeDeps()
+    const onAdChange = createAdChangeHandler(deps)
+
+    onAdChange(false) // 初始建立
+    expect(deps.broadcastState).toHaveBeenNthCalledWith(1, true)
+
+    onAdChange(true) // 翻轉：進廣告
+    expect(deps.broadcastState).toHaveBeenNthCalledWith(2, true)
+
+    onAdChange(true) // 同值重複：不標記（不得覆蓋使用者手動解除的分頁靜音）
+    expect(deps.broadcastState).toHaveBeenNthCalledWith(3, undefined)
+
+    onAdChange(false) // 翻轉：回正片
+    expect(deps.broadcastState).toHaveBeenNthCalledWith(4, true)
+
+    onAdChange(false) // 同值重複：不標記
+    expect(deps.broadcastState).toHaveBeenNthCalledWith(5, undefined)
   })
 
   it('reads the restored percent at flip time, not handler-creation time', () => {

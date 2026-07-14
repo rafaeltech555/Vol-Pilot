@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decideTabMute } from '../../src/core/tab-mute'
+import type { BackgroundMsg, TabAudioState } from '../../src/core/messages'
 
 const selfId = 'self-extension-id'
 
@@ -27,5 +28,23 @@ describe('decideTabMute', () => {
   it('does nothing when the ad ends but muted by someone else (e.g. user manually muted)', () => {
     expect(decideTabMute(false, { muted: true, extensionId: 'other-extension' }, selfId)).toBe('none')
     expect(decideTabMute(false, { muted: true }, selfId)).toBe('none')
+  })
+})
+
+describe('BackgroundMsg contract', () => {
+  it('accepts the optional adStateChanged field (compile-level check)', () => {
+    const state: TabAudioState = {
+      hostname: 'ani.gamer.com.tw',
+      percent: 100,
+      muted: false,
+      adMuted: true,
+      fallback: false,
+      mediaCount: 1,
+    }
+    // 帶與不帶 adStateChanged 皆需通過型別檢查（可選欄位，合約擴充不改既有欄位）
+    const withFlag: BackgroundMsg = { kind: 'state', state, adStateChanged: true }
+    const withoutFlag: BackgroundMsg = { kind: 'state', state }
+    expect(withFlag.adStateChanged).toBe(true)
+    expect(withoutFlag.adStateChanged).toBeUndefined()
   })
 })
