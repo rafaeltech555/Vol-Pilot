@@ -39,7 +39,7 @@ async function init(): Promise<void> {
   engine.setPercent(percent)
 
   trackMedia(document, (el) => {
-    engine.adopt(el)
+    engine.track(el)
     broadcastState()
   })
 

@@ -7,7 +7,7 @@ export interface TabAudioState {
   percent: number // 0–400，目前套用值
   muted: boolean // 使用者快捷鍵靜音
   adMuted: boolean // 廣告靜音中（M4 前恆 false）
-  fallback: boolean // 任一 media 走 CORS fallback（上限 100%）
+  fallback: boolean // 任一 media 無法接管 Web Audio（上限 100%，見 core/apply-plan.ts）
   mediaCount: number
 }
 

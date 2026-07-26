@@ -29,6 +29,8 @@ Vol-Pilot 是 Chrome MV3 擴充套件（Brave/Edge 均為 Chromium 系，同一�
 - 選 A 不選 B（tabCapture + offscreen）的理由：`tabCapture` 必須使用者手勢才能啟動，「開頁自動套用記憶音量」做不到，違反核心需求。
 - 已知風險與對策：跨域且無 CORS header 的媒體接 `MediaElementAudioSourceNode` 會輸出靜音 → 偵測到此情況 fallback 為原生 `video.volume`（上限 100%），並在 UI 標示 fallback 狀態。
 
+> **修正（2026-07-26）**：原設計為「每個 media 元素一律接 GainNode」。實機驗證發現此策略在 Threads/IG/動畫瘋等站會造成全站無聲，且不可逆：(1) content script 在 `<video>` 插入 DOM 當下（此時多為空 src）就呼叫 `createMediaElementSource()`，CORS 預檢因空 src 放行，之後站方才填入跨源 src，source node 永久 CORS-tainted；(2) `document_start` 建立的 AudioContext 恆為 suspended，`resume()` 在無 user activation 時 promise 永久 pending，不會因使用者之後點擊而自動恢復。改為**按需接管**：≤100%（含預設值）一律只寫 `el.volume`，完全不建立 AudioContext、不呼叫 `createMediaElementSource`；只有 >100% 才接管，且須「src 已確定 ∧ 通過 CORS 檢查 ∧ AudioContext 已 `running`」三者皆備，否則維持 100% 並回報 capped；`resume()` 改綁在使用者手勢（`pointerdown`/`keydown`/`touchstart`）上重試。決策邏輯集中於 `src/core/apply-plan.ts`。完整實測證據見 `docs/research/2026-07-26-silent-video-rootcause.md`。
+
 ## 3. 架構
 
 工具鏈沿用 Submersive scaffold：TypeScript（strict）+ Vite + `@crxjs/vite-plugin` + vitest；版本跟照妖鏡的新版（Vite 8、vitest 4）。
@@ -54,6 +56,8 @@ tests/                 # 鏡像 src 結構（照妖鏡慣例）+ fixtures/（動
 - 每個 media 元素接上 GainNode；同頁多個 media 元素共用同一站點音量值。
 - gain 範圍 0–4.0（0–400%），預設 1.0（100%），100% 處 UI 有刻度對齊。
 - CORS fallback：偵測 GainNode 路徑靜音（或元素 crossOrigin 受限）→ 改用 `video.volume`（上限 100%）。
+
+> **修正（2026-07-26）**：上述「每個 media 元素接上 GainNode」已改為按需接管，見 §2 修正說明與 `docs/research/2026-07-26-silent-video-rootcause.md`。≤100% 不再建立 GainNode；CORS fallback 的觸發條件也從「偵測到跨域即 fallback」改為「要求 >100% 且 src／CORS／AudioContext 狀態三者未同時就緒」。
 
 ### 4.2 每站記憶
 

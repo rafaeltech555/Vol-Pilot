@@ -2,7 +2,7 @@
 
 跨網站每站記憶音量控制的 Chrome MV3 擴充套件（Brave / Edge / Chrome 通用）。
 
-各串流平台的響度不一致，切換平台就要重調音量；廣告（尤其巴哈姆特動畫瘋）音量往往爆大；而市面上一些音量工具會另開視窗調整，直接把正在播放的影片全螢幕打斷。Vol-Pilot 用 Web Audio 的 GainNode 直接接管頁面音量，記住每個網站的設定並在開頁時自動套用，全程不另開任何視窗或分頁。
+各串流平台的響度不一致，切換平台就要重調音量；廣告（尤其巴哈姆特動畫瘋）音量往往爆大；而市面上一些音量工具會另開視窗調整，直接把正在播放的影片全螢幕打斷。Vol-Pilot 按需接管音量：≤100%（含預設值）只調整媒體元素原生音量，只有放大超過 100% 時才動用 Web Audio 的 GainNode 接管，記住每個網站的設定並在開頁時自動套用，全程不另開任何視窗或分頁。
 
 ## 功能特色
 
@@ -59,7 +59,7 @@ build 產物在 `dist/`。以「載入未封裝擴充套件」方式安裝：
 
 ## 已知限制
 
-- **CORS 相容模式**：跨域且未帶 CORS header 的媒體，若強接 GainNode 會輸出靜音。Vol-Pilot 偵測到這類元素會 fallback 為原生 `video.volume`，此時音量上限只有 100%，且 popup 會標示相容模式。
+- **CORS 相容模式**：僅在使用者要求 >100% 時才會觸發接管，此時須同時滿足「src 已確定、通過 CORS 檢查、AudioContext 已 `running`」三個條件才會接上 GainNode；任一不成立（例如跨域且未帶 CORS header 的媒體）則維持原生 `video.volume`，音量上限只有 100%，且 popup 會標示相容模式。
 - **Google IMA／rewarded 型廣告已由分頁級靜音涵蓋**：部分廣告走 Google IMA SDK / VAST 或 GPT rewarded out-of-page slot（doubleclick.net），另開獨立廣告容器（含獨立 iframe 內的 `<video>`）、不共用主 `<video>`，GainNode 歸零管不到其音量。此類廣告改由分頁級靜音（`chrome.tabs.update({ muted })`）處理：廣告偵測觸發時整個分頁靜音，恢復時只解除本擴充套件造成的靜音（不影響使用者手動靜音）（見 `docs/research/gamer-ani-ad-dom.md` §2.4、§7.2–§7.3）。
 - **DRM 平台未驗證**：Netflix、Disney+ 等 EME/DRM 保護的媒體尚未實測，行為未知。
 
@@ -71,4 +71,4 @@ npm run typecheck  # tsc --noEmit
 npm run build   # vite build → dist/
 ```
 
-架構分三層：`src/core/` 為純邏輯（音量 % ↔ gain 換算、settings、badge 文字、有效音量判定，無 chrome/DOM 依賴，單元測試覆蓋）；`src/content/` 為音量引擎（MutationObserver 追蹤 `<video>`/`<audio>`、AudioContext → GainNode 接管、頁內 HUD）；`src/sites/` 為 per-site adapter（廣告偵測，站方改版只需修外圍）。background service worker 負責快捷鍵轉發與 badge 更新，popup 為設定 UI。
+架構分三層：`src/core/` 為純邏輯（音量 % ↔ gain 換算、settings、badge 文字、有效音量判定，無 chrome/DOM 依賴，單元測試覆蓋），其中 `src/core/apply-plan.ts` 負責「該用 el.volume、GainNode、還是先按需接管」的策略決策；`src/content/` 為音量引擎（MutationObserver 追蹤 `<video>`/`<audio>`、按需 AudioContext → GainNode 接管、user gesture 觸發的 resume 重試、頁內 HUD）；`src/sites/` 為 per-site adapter（廣告偵測，站方改版只需修外圍）。background service worker 負責快捷鍵轉發與 badge 更新，popup 為設定 UI。
