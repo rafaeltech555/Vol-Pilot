@@ -25,6 +25,6 @@ TypeScript（strict）+ Vite 8 + `@crxjs/vite-plugin` + vitest 4；
 - **M2（popup+badge）**（done）：滑桿與 badge 音量顯示
 - **M3（快捷鍵+HUD）**（done）：commands 快捷鍵、全螢幕安全頁內 HUD
 - **M4（廣告偵測+動畫瘋）**（done）：廣告自動靜音/回正 adapter，含分頁級靜音修正
-- **M5（雙瀏覽器驗證+打包）**（done，待實機驗收）：README 與 1.0.0 版本已就緒，但 `projects.yaml` 註記「待使用者實機驗收」，最終驗收尚未關閉
+- **M5（雙瀏覽器驗證+打包）**（done，驗收完成 2026-07-26）：README 與打包說明就緒；使用者實機驗收於 1.0.2 通過（1.0.1 的全站靜音 bug 已修，見 `docs/research/2026-07-26-silent-video-rootcause.md`）
 
 進度細節以本檔為準；`~/sideproject/projects.yaml` 的 milestone 欄位是 portfolio 層的簡短摘要說明，不再是唯一真相源。
